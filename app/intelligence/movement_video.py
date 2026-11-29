@@ -2,11 +2,12 @@
 
 from collections import Counter
 import hashlib
-import importlib.metadata
+from app.intelligence.dependency_versions import extraction_version
 import math
 from pathlib import Path
 
 from app.intelligence.movement_features import FEATURE_VERSION, extract_features
+from app.intelligence.video_container import fragmented_video_samples
 
 
 def file_hash(path):
@@ -53,7 +54,12 @@ def extract_video(
             or count < 1
         ):
             raise ValueError("Unreadable video or invalid metadata")
-        duration = count / fps
+        fragment_count = (
+            fragmented_video_samples(Path(video))
+            if Path(video).suffix.lower() in {".mp4", ".mov"}
+            else None
+        )
+        duration = (fragment_count if fragment_count is not None else count) / fps
         if duration > max_seconds:
             raise ValueError("Video exceeds maximum duration")
         stride = max(1, round(fps / sample_fps))
@@ -107,7 +113,12 @@ def extract_video(
                         else None
                     )
             index += 1
-        if index < int(count) - 1 or not frames:
+        incomplete = (
+            index != fragment_count
+            if fragment_count is not None
+            else index < int(count) - 1
+        )
+        if incomplete or not frames:
             raise ValueError("Video decoding incomplete")
         signature = {
             "featureVersion": FEATURE_VERSION,
@@ -117,7 +128,7 @@ def extract_video(
             "maximumImageDimension": 1280,
             "cameraView": "front_fixed_as_input_assumption",
             "versions": {
-                name: importlib.metadata.version(name)
+                name: extraction_version(name)
                 for name in ("numpy", "mediapipe", "opencv-contrib-python")
             },
         }

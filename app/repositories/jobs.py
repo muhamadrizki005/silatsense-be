@@ -52,12 +52,15 @@ class JobRepository:
     def __init__(self, factory):
         self.factory = factory
 
-    def claim(self, worker_id):
+    def claim(self, worker_id, session_id=None):
         timestamp = now()
         with self.factory() as db:
             # Initialize the dialect through the real connection before
             # checking server_version_info (it is None before first connect).
-            job = db.scalar(claim_statement(timestamp, db.connection().dialect))
+            statement = claim_statement(timestamp, db.connection().dialect)
+            if session_id is not None:
+                statement = statement.where(AnalysisJob.session_id == session_id)
+            job = db.scalar(statement)
             if job is None:
                 return None
             session = db.scalar(select(TrainingSession).where(TrainingSession.id == job.session_id).with_for_update())

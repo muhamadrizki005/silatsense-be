@@ -49,6 +49,16 @@ jobs:
           python -m ruff format --check app/intelligence/posture_rubric.py
           app/intelligence/posture_assessment.py app/schemas/temporal.py
           tests/test_posture_assessment.py tests/test_posture_private_references.py
+      - name: Format inline analysis release modules
+        run: >-
+          python -m ruff format --check app/services/inline_analysis.py
+          app/intelligence/dependency_versions.py scripts/prepare_inline_release.py
+          tests/test_inline_analysis.py tests/test_inline_release.py
+      - name: Format request pool and fragmented video modules
+        run: >-
+          python -m ruff format --check app/intelligence/video_container.py
+          app/intelligence/movement_video.py app/services/video_probe.py app/services/uploads.py
+          tests/test_fragmented_video.py tests/test_request_pool_lifetime.py
       - name: Fresh disposable schemas
         run: |
           python - <<'PY'

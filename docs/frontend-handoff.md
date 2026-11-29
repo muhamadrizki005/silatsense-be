@@ -191,3 +191,10 @@ request tidak berubah. Lihat [rubrik, status, alasan dan kode koreksi](posture-a
 serta [tiga contoh fragmen respons](posture-assessment-examples.json). Poin ini
 terpisah dari `score` utama dan penilaian manual Coach. Total nullable; FE perlu
 menampilkan alasan aspek yang tidak dapat dinilai, bukan menggantinya dengan 0.
+
+## Koordinasi analisis inline
+
+Mode inline pada konfirmasi B2 disiapkan sebagai opt-in. FE perlu timeout complete
+180 detik untuk pengujian lanjutan, retry dengan uploadId sama, dan polling hasil
+setelah 202. Recovery invocation memerlukan complete ulang setelah lease kedaluwarsa.
+Aktivasi production menunggu koordinasi FE. Lihat [panduan rilis](inline-analysis-release.md).

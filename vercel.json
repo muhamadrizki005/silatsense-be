@@ -2,6 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "app/main.py": {
+      "maxDuration": 300,
+      "memory": 2048,
       "excludeFiles": "{tests/**,docs/**,.github/**,.venv/**,.cache/**,.data/**,.pytest_cache/**,.ruff_cache/**,datasets/**,artifacts/pose/*.task,tmp/**,**/__pycache__/**,**/*.pyc,*.db,*.zip,.env,.env.*}"
     }
   }

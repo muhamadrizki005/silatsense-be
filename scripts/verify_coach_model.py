@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.services.coach_analysis import load_reference
+from app.intelligence.dependency_versions import extraction_version
 
 
 def verify(model_path, checksum, pose_path):
@@ -19,7 +20,7 @@ def verify(model_path, checksum, pose_path):
     if settings.pose_model_sha256 and pose_checksum != settings.pose_model_sha256:
         raise ValueError("configured_pose_checksum_mismatch")
     for package, version in signature["versions"].items():
-        if importlib.metadata.version(package) != version:
+        if extraction_version(package) != version:
             raise ValueError("extraction_dependency_version_mismatch: " + package)
     return {
         "status": "ok",

@@ -22,7 +22,7 @@ def public_slug(value):
 
 
 def items(db, rows):
-    evaluations, media, names = repository.related(db, rows)
+    evaluations, media, names = repository.related(db, rows, include_result=False)
     reviews, assigned = review_repository.bundle(db, rows)
     fallback = dict(MOVEMENTS)
     result = []

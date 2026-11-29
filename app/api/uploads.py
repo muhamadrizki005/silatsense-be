@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Header
 from sqlalchemy.orm import Session
 
 from app.core.security import check_origin, member_user
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.entities import User
 from app.schemas.domain import DomainErrorOut
@@ -38,4 +39,11 @@ def initiate(
 def complete(
     upload_id: str, user: User = Depends(member_user), db: Session = Depends(get_db)
 ):
-    return complete_upload(db, user, upload_id)
+    accepted = complete_upload(db, user, upload_id)
+    if settings.upload_analysis_execution == "inline":
+        # complete_upload commits and replays the same session under its owner lock.
+        db.close()
+        from app.services.inline_analysis import process_session
+
+        process_session(accepted.sessionId)
+    return accepted

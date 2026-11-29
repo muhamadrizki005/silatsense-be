@@ -26,6 +26,9 @@ def main():
             "maxConnectionsPerProcess": settings.db_pool_size + settings.db_max_overflow
             if settings.db_pool_mode == "queue" and engine.dialect.name != "sqlite"
             else None,
+            "poolWaitSeconds": settings.db_pool_timeout_seconds
+            if settings.db_pool_mode == "queue" and engine.dialect.name != "sqlite"
+            else None,
         }
         code = 0
     except Exception as error:

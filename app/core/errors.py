@@ -36,7 +36,9 @@ def install_domain_errors(app):
         request.state.request_id = getattr(request.state, "request_id", str(uuid4()))
         try:
             response = await call_next(request)
-        except Exception:
+        except Exception as error:
+            from app.core.observability import log_request_failure
+            log_request_failure(error, request.state.request_id)
             response = error_response(request, 500, "internal_error", "Terjadi kesalahan internal.")
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Request-ID"] = request.state.request_id

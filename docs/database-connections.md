@@ -68,7 +68,7 @@ file env privat**. Nilai default kode sudah sama dengan contoh ini.
 | `DB_POOL_MODE` | `queue` | `queue` | `queue` |
 | `DB_POOL_SIZE` | `1` | `1` | `1` |
 | `DB_MAX_OVERFLOW` | `0` | `0` | `0` |
-| `DB_POOL_TIMEOUT_SECONDS` | `5` | `5` | `5` |
+| `DB_POOL_TIMEOUT_SECONDS` | `30` | `30` | `30` |
 | `DB_POOL_RECYCLE_SECONDS` | `300` | `300` | `300` |
 | `DB_CONNECT_TIMEOUT_SECONDS` | `5` | `5` | `5` |
 | `DB_READ_TIMEOUT_SECONDS` | `10` | `10` | `10` |

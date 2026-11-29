@@ -21,7 +21,9 @@ def profile_row(db: Session, user: User):
 def activity_summary(db: Session, user_id: int) -> ActivitySummary:
     def owns(column):
         return column == user_id if isinstance(user_id, int) else column.in_(user_id)
-    rows_statement = select(EvaluationSession.movement, EvaluationSession.score, EvaluationSession.result_json,
+    rows_statement = select(EvaluationSession.movement, EvaluationSession.score,
+        EvaluationSession.result_json["model"].label("model_data"),
+        EvaluationSession.result_json["analysis"].label("analysis_data"),
         EvaluationSession.analyzer_version, EvaluationSession.reference_version).outerjoin(
         TrainingSession, TrainingSession.id == EvaluationSession.training_session_id,
     ).where(owns(EvaluationSession.user_id), or_(
@@ -50,9 +52,7 @@ def activity_summary(db: Session, user_id: int) -> ActivitySummary:
     for row in db.execute(rows_statement):
         if row.score is not None:
             scored += 1
-        result = row.result_json if isinstance(row.result_json, dict) else {}
-        model = result.get("model", {})
-        analysis = result.get("analysis", {})
+        model, analysis = row.model_data, row.analysis_data
         if not isinstance(model, dict) or not isinstance(analysis, dict):
             continue
         versions = (analysis.get("method"), row.analyzer_version,

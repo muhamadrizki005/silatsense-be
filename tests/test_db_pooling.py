@@ -29,7 +29,7 @@ def test_network_pool_defaults_and_overrides_do_not_connect():
         assert isinstance(engine.pool, QueuePool)
         assert engine.pool.size() == 1
         assert engine.pool._max_overflow == 0
-        assert engine.pool.timeout() == 5
+        assert engine.pool.timeout() == 30
         assert engine.hide_parameters
         assert engine.pool.checkedin() == 0  # Lazy, no login to any server.
         opts = engine_options(
@@ -143,6 +143,7 @@ def test_read_only_db_status_uses_selected_disposable_database(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["status"] == "ok"
+    assert json.loads(result.stdout)["poolWaitSeconds"] is None
     engine = create_engine("sqlite:///" + database.as_posix())
     try:
         with engine.connect() as db:

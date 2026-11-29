@@ -20,12 +20,13 @@ logger = logging.getLogger(__name__)
 
 
 class Worker:
-    def __init__(self, factory, worker_id, stop=None):
+    def __init__(self, factory, worker_id, stop=None, deadline=None):
         self.jobs, self.worker_id = JobRepository(factory), worker_id
         self.stop = stop or Event()
+        self.deadline = deadline
 
-    def run_once(self):
-        claim = self.jobs.claim(self.worker_id)
+    def run_once(self, session_id=None):
+        claim = self.jobs.claim(self.worker_id) if session_id is None else self.jobs.claim(self.worker_id, session_id)
         if claim is None:
             return False
         logger.info("job_started jobId=%s", claim.job_id)
@@ -50,6 +51,8 @@ class Worker:
 
         def progress():
             nonlocal heartbeat_at
+            if self.deadline is not None and time.monotonic() >= self.deadline:
+                raise DomainError(503, "analysis_timeout", "Analisis melampaui batas waktu.")
             if time.monotonic() - download_started > settings.worker_job_timeout_seconds:
                 raise DomainError(422, "analysis_timeout", "Download melampaui batas waktu.")
             if self.stop.is_set() or now() >= claim.expires_at:
@@ -101,10 +104,11 @@ class Worker:
                         process.wait()
                         self.jobs.fail(claim, "media_expired")
                         return
-                    if time.monotonic() - started > settings.worker_job_timeout_seconds:
+                    if (time.monotonic() - started > settings.worker_job_timeout_seconds
+                            or self.deadline is not None and time.monotonic() >= self.deadline):
                         process.kill()
                         process.wait()
-                        self.jobs.fail(claim, "analysis_timeout")
+                        self.jobs.fail(claim, "analysis_timeout", transient=self.deadline is not None)
                         return
                     if time.monotonic() - heartbeat_at >= settings.worker_heartbeat_seconds:
                         if not self.jobs.heartbeat(claim):

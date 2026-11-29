@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     db_pool_mode: Literal["queue", "null"] = "queue"
     db_pool_size: int = Field(default=1, ge=1)
     db_max_overflow: int = Field(default=0, ge=0)
-    db_pool_timeout_seconds: float = Field(default=5, gt=0, le=30)
+    db_pool_timeout_seconds: float = Field(default=30, gt=0, le=30)
     db_pool_recycle_seconds: int = Field(default=300, ge=1)
     db_connect_timeout_seconds: int = Field(default=5, ge=1, le=60)
     db_read_timeout_seconds: float = Field(default=10, gt=0, le=120)
@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     pose_model_path: str = "artifacts/pose/pose_landmarker_lite.task"
     reference_root: str = "artifacts/reference_profiles"
     analysis_mode: Literal["static", "coach-reference"] = "static"
+    upload_analysis_execution: Literal["queued", "inline"] = "queued"
+    inline_analysis_timeout_seconds: float = Field(default=240, ge=30, le=240)
+    native_library_root: str | None = None
     coach_reference_model_path: str = ".data/models/coach-reference.json"
     coach_reference_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     sample_fps: float = 2

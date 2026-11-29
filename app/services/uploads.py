@@ -1,6 +1,6 @@
 """Small JSON control requests; video bytes travel directly to private B2."""
 
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 from pathlib import Path
 from uuid import uuid4
@@ -48,7 +48,9 @@ def storage_for_upload():
 
 
 def _owned(db, user_id, upload_id):
-    row = db.get(DirectUpload, upload_id)
+    # A preceding commit may retain an ORM identity with expire_on_commit=False.
+    # Always observe another confirmation's committed session after relocking.
+    row = db.get(DirectUpload, upload_id, populate_existing=True)
     if row is None or row.user_id != user_id:
         raise DomainError(404, "not_found", "Upload tidak ditemukan.")
     return row
@@ -125,7 +127,9 @@ def initiate_upload(db, user, request, key):
             db.commit()
             return result
         required_movement(db, request.movementSlug)
-        config = processing_config(request.movementSlug, request.movementId, remote=True)
+        config = processing_config(
+            request.movementSlug, request.movementId, remote=True
+        )
         if request.retryOf:
             previous = get_session(db, owner, request.retryOf)
             movement = (
@@ -201,30 +205,72 @@ def initiate_upload(db, user, request, key):
 def complete_upload(db, user, upload_id):
     storage = storage_for_upload()
     owner, version = user.id, user.auth_version
-    _authorized_lock(db, owner, version)
-    row = _owned(db, owner, upload_id)
-    if row.session_id:
-        result = _accepted(db, row)
-        db.commit()
-        return result
-    reservation = db.get(UploadReservation, upload_id)
-    if not reservation or row.expires_at <= now():
-        raise DomainError(410, "upload_expired", "Reservasi upload telah berakhir.")
-    request = row.request_json
-    final_key = reservation.storage_key
-    staging = storage.staging_key(final_key)
     try:
-        head = storage.head(staging)
-        if (
-            head["ContentLength"] != request["byteSize"]
-            or head.get("ContentType") != request["mimeType"]
-        ):
-            raise DomainError(
-                422, "upload_mismatch", "Ukuran atau tipe file tidak sesuai reservasi."
+        _authorized_lock(db, owner, version)
+        row = _owned(db, owner, upload_id)
+        if row.session_id:
+            result = _accepted(db, row)
+            db.commit()
+            return result
+        reservation = db.get(UploadReservation, upload_id)
+        if not reservation or row.expires_at <= now():
+            raise DomainError(410, "upload_expired", "Reservasi upload telah berakhir.")
+        request, expiry = dict(row.request_json), row.expires_at
+        final_key = reservation.storage_key
+        staging = storage.staging_key(final_key)
+        source = request.get("_completionSource")
+        db.rollback()  # HEAD must not occupy the request pool/owner lock.
+        if source is None:
+            head = storage.head(staging)
+            if (
+                head["ContentLength"] != request["byteSize"]
+                or head.get("ContentType") != request["mimeType"]
+            ):
+                raise DomainError(
+                    422,
+                    "upload_mismatch",
+                    "Ukuran atau tipe file tidak sesuai reservasi.",
+                )
+            uploaded_at = (
+                head["LastModified"].astimezone(timezone.utc).replace(tzinfo=None)
             )
-        uploaded_at = head["LastModified"].astimezone(timezone.utc).replace(tzinfo=None)
-        if uploaded_at > row.expires_at or uploaded_at + timedelta(hours=24) <= now():
-            raise DomainError(410, "upload_expired", "Upload telah kedaluwarsa.")
+            if uploaded_at > expiry or uploaded_at + timedelta(hours=24) <= now():
+                raise DomainError(410, "upload_expired", "Upload telah kedaluwarsa.")
+            if not head.get("VersionId") or head["VersionId"] == "null":
+                raise StorageUnavailable("Object version is required")
+            candidate = {
+                "versionId": head["VersionId"],
+                "uploadedAt": uploaded_at.isoformat(),
+            }
+            _authorized_lock(db, owner, version)
+            row = _owned(db, owner, upload_id)
+            if row.session_id:
+                result = _accepted(db, row)
+                db.commit()
+                return result
+            if not db.get(UploadReservation, upload_id) or row.expires_at <= now():
+                raise DomainError(
+                    410, "upload_expired", "Reservasi upload telah berakhir."
+                )
+            # Pin the source in the existing private JSON before releasing locks.
+            # Concurrent confirms/retries must copy identical bytes, even if PUT
+            # is replayed or another invocation already completed the session.
+            source = row.request_json.get("_completionSource") or candidate
+            row.request_json = {**row.request_json, "_completionSource": source}
+            db.commit()
+        storage.finalize_version(staging, final_key, source["versionId"])
+        # Copy may block: reacquire and revalidate all authority/expiry after it.
+        _authorized_lock(db, owner, version)
+        row = _owned(db, owner, upload_id)
+        if row.session_id:
+            result = _accepted(db, row)
+            db.commit()
+            return result
+        reservation = db.get(UploadReservation, upload_id)
+        if not reservation or now() >= row.expires_at:
+            raise DomainError(410, "upload_expired", "Reservasi upload telah berakhir.")
+        request = row.request_json
+        uploaded_at = datetime.fromisoformat(source["uploadedAt"])
         movement = required_movement(db, request["movementSlug"]).slug
         retry_id = (
             get_session(db, owner, request["retryOf"]).id
@@ -232,15 +278,15 @@ def complete_upload(db, user, upload_id):
             else None
         )
         config = request.get("analysisConfig")
-        profiles = EvaluationRepository(db).profiles(movement) if not config or config.get("method") != "coach-reference-dtw" else []
+        profiles = (
+            EvaluationRepository(db).profiles(movement)
+            if not config or config.get("method") != "coach-reference-dtw"
+            else []
+        )
         snapshot = [
             {"profile": profile, "checksum": canonical_hash(profile)}
             for profile in profiles
         ]
-        # API never decodes video or requires the .task artifact in Vercel.
-        storage.finalize_version(staging, final_key, head.get("VersionId"))
-        if now() >= row.expires_at:
-            raise DomainError(410, "upload_expired", "Reservasi upload telah berakhir.")
         session = TrainingSession(
             user_id=owner,
             movement=movement,
@@ -269,7 +315,8 @@ def complete_upload(db, user, upload_id):
                 session_id=session.id,
                 state="queued",
                 reference_snapshot=snapshot,
-                processing_config=config or {
+                processing_config=config
+                or {
                     "analyzerVersion": ANALYZER_VERSION,
                     "featureVersion": FEATURE_VERSION,
                     "modelPath": settings.pose_model_path,
