@@ -1,5 +1,8 @@
 # SilatSense Backend
 
+Analisis pada konfirmasi B2 tersedia sebagai mode opt-in `UPLOAD_ANALYSIS_EXECUTION=inline`.
+Default `queued` menunggu koordinasi frontend. [Paket rilis, aktivasi dan rollback](docs/inline-analysis-release.md).
+
 **23 November 2026 — integrasi analyzer Coach pada branch terpisah:** worker/API
 mendukung perbandingan urutan 12 gerakan, target `movementId`, dan timeline pose
 untuk overlay FE. Default tetap analyzer statis; mode baru opt-in, `score` utama

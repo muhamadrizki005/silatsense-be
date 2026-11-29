@@ -7,3 +7,5 @@ pluggy==1.6.0
 pygments==2.21.0
 pytest==9.1.1
 ruff==0.14.10
+# Release preparation only; not included in the deployed inference dependencies.
+zstandard==0.25.0

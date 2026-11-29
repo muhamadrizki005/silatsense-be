@@ -49,6 +49,11 @@ jobs:
           python -m ruff format --check app/intelligence/posture_rubric.py
           app/intelligence/posture_assessment.py app/schemas/temporal.py
           tests/test_posture_assessment.py tests/test_posture_private_references.py
+      - name: Format inline analysis release modules
+        run: >-
+          python -m ruff format --check app/services/inline_analysis.py
+          app/intelligence/dependency_versions.py scripts/prepare_inline_release.py
+          tests/test_inline_analysis.py tests/test_inline_release.py
       - name: Fresh disposable schemas
         run: |
           python - <<'PY'

@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     pose_model_path: str = "artifacts/pose/pose_landmarker_lite.task"
     reference_root: str = "artifacts/reference_profiles"
     analysis_mode: Literal["static", "coach-reference"] = "static"
+    upload_analysis_execution: Literal["queued", "inline"] = "queued"
+    inline_analysis_timeout_seconds: float = Field(default=240, ge=30, le=240)
+    native_library_root: str | None = None
     coach_reference_model_path: str = ".data/models/coach-reference.json"
     coach_reference_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     sample_fps: float = 2

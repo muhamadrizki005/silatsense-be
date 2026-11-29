@@ -3,10 +3,18 @@ import ctypes
 import os
 import signal
 import subprocess
+import sys
+from pathlib import Path
 
 
 def child_options(memory_mb):
     environment = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
+    environment["PYTHONPATH"] = os.pathsep.join(str(path) for path in sys.path)
+    from app.core.config import settings
+
+    if settings.native_library_root:
+        directory = Path(settings.native_library_root).resolve()
+        environment["LD_LIBRARY_PATH"] = str(directory) + os.pathsep + environment.get("LD_LIBRARY_PATH", "")
     environment["SILATSENSE_CHILD_MEMORY_MB"] = str(memory_mb)
     environment["SILATSENSE_PARENT_PID"] = str(os.getpid())
     return {"env": environment, "creationflags": subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0}

@@ -2,7 +2,7 @@
 
 from collections import Counter
 import hashlib
-import importlib.metadata
+from app.intelligence.dependency_versions import extraction_version
 import math
 from pathlib import Path
 
@@ -117,7 +117,7 @@ def extract_video(
             "maximumImageDimension": 1280,
             "cameraView": "front_fixed_as_input_assumption",
             "versions": {
-                name: importlib.metadata.version(name)
+                name: extraction_version(name)
                 for name in ("numpy", "mediapipe", "opencv-contrib-python")
             },
         }
