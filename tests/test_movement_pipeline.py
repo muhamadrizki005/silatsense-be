@@ -278,7 +278,8 @@ def test_native_video_extraction_lifecycle_and_missing_pose(tmp_path, monkeypatc
     from app.intelligence.movement_video import extract_video
 
     video, model = tmp_path / "input.mp4", tmp_path / "pose.task"
-    video.write_bytes(b"private fixture")
+    # Minimal box structure; decoded frames are supplied by Capture below.
+    video.write_bytes(b"\x00\x00\x00\x0cftypisom\x00\x00\x00\x08moov")
     model.write_bytes(b"fixture model, not a real asset")
     closed = []
 

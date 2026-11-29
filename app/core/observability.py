@@ -2,8 +2,12 @@
 
 import json
 import logging
+from pathlib import Path
+import traceback
 from time import perf_counter
 from uuid import uuid4
+
+from app.core.error_metadata import safe_error_metadata
 
 logger = logging.getLogger("silatsense.http")
 logger.setLevel(logging.INFO)
@@ -11,6 +15,27 @@ if not logger.handlers:
     handler = logging.StreamHandler()
     handler.setFormatter(logging.Formatter("%(message)s"))
     logger.addHandler(handler)
+
+
+def log_request_failure(error, request_id):
+    # Stack locations only: never exception text, SQL values or local variables.
+    logger.error(
+        json.dumps(
+            dict(
+                event="http_request_failed",
+                requestId=request_id,
+                **safe_error_metadata(error),
+                stack=[
+                    dict(
+                        file=Path(frame.filename).name,
+                        line=frame.lineno,
+                        function=frame.name,
+                    )
+                    for frame in traceback.extract_tb(error.__traceback__)
+                ],
+            )
+        )
+    )
 
 
 class RequestLogMiddleware:
@@ -46,6 +71,11 @@ class RequestLogMiddleware:
 
         try:
             await self.app(scope, receive, send_response)
+        except Exception as error:
+            # Stack locations only: exception text/locals may contain SQL values,
+            # credentials or signed URLs. Correlate with the HTTP request log.
+            log_request_failure(error, request_id)
+            raise
         finally:
             route = scope.get("route")
             logger.info(

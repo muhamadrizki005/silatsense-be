@@ -71,6 +71,8 @@ Setelah FE menyetujui kontrak/timeout, pengelola dapat mendeploy artifact yang s
 
 Tidak ada migrasi database untuk fitur ini. Rollback tidak memerlukan downgrade schema. Hindari menjalankan beberapa deployment yang memakai checksum atau pilihan analyzer berbeda untuk upload yang sedang berlangsung; snapshot konfigurasi job tetap menjadi acuan.
 
+Perbaikan lifetime koneksi menyimpan `_completionSource` di JSON privat reservasi upload agar copy/retry memakai versi B2 yang sama. Untuk rollback mode, gunakan `queued` pada source terbaru sehingga aturan pinning tetap berjalan. Bila harus kembali ke source lama yang belum memahami pinning, hentikan konfirmasi upload yang belum selesai sampai handler terbaru tersedia kembali. Jangan menghapus penanda versi atau menggantinya dengan HEAD objek staging terbaru. Lihat [diagnosis dan pemulihan pool](request-pool-lifetime.md) serta [validasi fragmented MP4](video-validation.md).
+
 ## Bukti dan keterbatasan
 
 Eksperimen Preview sebelumnya memakai B2 nyata dan Filess. Video pendek membalas dalam 17,78 detik, cold-start complete 36,63 detik, dan video 59 detik/sekitar 96 MB dalam 80,77 detik. Puncak invocation yang tercatat 1017 MB dari alokasi 2048 MB. Dua complete simultan menghasilkan satu sesi/job/hasil. Client disconnect dua detik dan invocation yang dihentikan sesudah claim berhasil pulih. Seluruh tujuh sesi uji masing-masing mempunyai satu hasil. Fault injection dilakukan sebelum inference, belum pada setiap tahapan commit/download.

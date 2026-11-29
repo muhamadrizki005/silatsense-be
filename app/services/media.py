@@ -137,11 +137,17 @@ def playback(db, user, value, range_header, *, owner_id=None, assignment_event_i
     owner, version = user.id if owner_id is None else owner_id, user.auth_version
     actor_id = user.id if owner_id is not None else None
     session, asset = media_access(db, owner, value)
+    sid, aid, expiry, mime = session.id, asset.id, asset.expires_at, asset.mime_type
+    storage_key, byte_size = asset.storage_key, asset.byte_size
+    factory = sessionmaker(bind=db.get_bind())
+    # Snapshot scalar metadata before rollback expires ORM objects. B2 HEAD/GET
+    # may take longer than the one-connection pool's entire wait budget.
+    db.rollback()
     handle = None
     try:
         storage = get_storage()
-        size = storage.size(asset.storage_key)
-        if size != asset.byte_size or size <= 0:
+        size = storage.size(storage_key)
+        if size != byte_size or size <= 0:
             raise DomainError(410, "media_unavailable", "Video tidak tersedia.")
         try:
             start, end, status = byte_range(range_header, size)
@@ -155,10 +161,7 @@ def playback(db, user, value, range_header, *, owner_id=None, assignment_event_i
             # Keep each proxy response below the Vercel payload limit. Browser
             # video players request subsequent ranges from Content-Range.
             end, status = start + 4 * 1024 * 1024 - 1, 206
-        handle = storage.open_range(asset.storage_key, start, end)
-        sid, aid, expiry, mime = session.id, asset.id, asset.expires_at, asset.mime_type
-        factory = sessionmaker(bind=db.get_bind())
-        db.rollback()  # Never hold the dependency transaction for a long stream.
+        handle = storage.open_range(storage_key, start, end)
         headers = {"Accept-Ranges": "bytes", "Content-Length": str(end - start + 1),
                    "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
         if status == 206:

@@ -1,4 +1,5 @@
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.orm import defer
 
 from app.models.entities import CoachNote, CoachProfile, EvaluationSession, MediaAsset, Movement, TrainingSession, User, ReviewHead, ReviewRevision
 from app.repositories.training import PUBLIC_TO_INTERNAL
@@ -30,12 +31,14 @@ def history_rows(db, owner_id, query, position=None):
                       .limit(query.limit + 1)).all()
 
 
-def related(db, rows):
+def related(db, rows, *, include_result=True):
     ids = [row.id for row in rows]
     if not ids:
         return {}, {}, {}
-    evaluations = {row.training_session_id: row for row in db.scalars(select(EvaluationSession).where(
-        EvaluationSession.training_session_id.in_(ids))).all()}
+    statement = select(EvaluationSession).where(EvaluationSession.training_session_id.in_(ids))
+    if not include_result:
+        statement = statement.options(defer(EvaluationSession.result_json, raiseload=True))
+    evaluations = {row.training_session_id: row for row in db.scalars(statement).all()}
     media = {row.session_id: row for row in db.scalars(select(MediaAsset).where(MediaAsset.session_id.in_(ids))).all()}
     movements = {row.slug: row.name for row in db.scalars(select(Movement).where(
         Movement.slug.in_({row.movement for row in rows}))).all()}

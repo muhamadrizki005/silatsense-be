@@ -6,6 +6,7 @@ import time
 from uuid import uuid4
 
 from sqlalchemy import func, select, update
+from sqlalchemy.orm import defer
 
 from app.core.config import settings
 from app.core.errors import DomainError
@@ -58,7 +59,8 @@ def get_session(db, owner_id, value):
 
 def read_session(db, owner_id, value):
     session = get_session(db, owner_id, value)
-    evaluation = db.scalar(select(EvaluationSession).where(EvaluationSession.training_session_id == session.id))
+    evaluation = db.scalar(select(EvaluationSession).where(EvaluationSession.training_session_id == session.id)
+                           .options(defer(EvaluationSession.result_json, raiseload=True)))
     asset = db.scalar(select(MediaAsset).where(MediaAsset.session_id == session.id))
     from app.repositories.reviews import bundle
     reviews, assigned = bundle(db, [session])
@@ -74,7 +76,10 @@ def session_out(session, evaluation, asset, review=None, coach_available=False):
             status = "expired"
         elif asset.width is not None:
             try:
-                if get_storage().exists(asset.storage_key):
+                # Remote HEAD per history row holds the request transaction
+                # across network I/O. Metadata describes DB eligibility;
+                # playback checks the object itself and fails closed.
+                if settings.storage_adapter == "b2" or get_storage().exists(asset.storage_key):
                     status = "available"
             except OSError:
                 pass  # Storage outage must not expose media or break history.
