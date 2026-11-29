@@ -198,3 +198,10 @@ Mode inline pada konfirmasi B2 disiapkan sebagai opt-in. FE perlu timeout comple
 180 detik untuk pengujian lanjutan, retry dengan uploadId sama, dan polling hasil
 setelah 202. Recovery invocation memerlukan complete ulang setelah lease kedaluwarsa.
 Aktivasi production menunggu koordinasi FE. Lihat [panduan rilis](inline-analysis-release.md).
+
+## Undangan Member–Coach
+
+Kontrak undangan website, contoh respons, error, rate limit, expiry dan aturan
+retry tersedia di [coach-invitations.md](coach-invitations.md) serta OpenAPI.
+Fitur ini menunggu koordinasi FE dan migrasi `0009` sebelum rilis. Member yang
+sudah memiliki Coach wajib melalui proses pindah terpisah.

@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     auth_attempts_per_15_minutes: int = Field(default=10, ge=1)
     auth_ip_requests_per_15_minutes: int = Field(default=120, ge=1)
     signup_ip_requests_per_hour: int = Field(default=20, ge=1)
+    invitation_member_attempts_per_15_minutes: int = Field(default=10, ge=1)
+    invitation_ip_attempts_per_15_minutes: int = Field(default=60, ge=1)
+    invitation_creates_per_day: int = Field(default=20, ge=1)
+    invitation_max_active: int = Field(default=5, ge=1)
     pose_model_path: str = "artifacts/pose/pose_landmarker_lite.task"
     reference_root: str = "artifacts/reference_profiles"
     analysis_mode: Literal["static", "coach-reference"] = "static"

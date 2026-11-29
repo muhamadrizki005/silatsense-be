@@ -68,6 +68,13 @@ def test_readiness_requires_migration_and_writable_storage(
         db.execute(text("INSERT INTO alembic_version VALUES ('0008')"))
         db.commit()
     try:
+        assert (
+            client.get("/health/ready").json()["components"]["database"]
+            == "migration_required"
+        )
+        with contextmanager(app.dependency_overrides[get_db])() as db:
+            db.execute(text("UPDATE alembic_version SET version_num='0009'"))
+            db.commit()
         assert client.get("/health/ready").json()["status"] == "ready"
         blocked = tmp_path / "file"
         blocked.write_text("not a directory")

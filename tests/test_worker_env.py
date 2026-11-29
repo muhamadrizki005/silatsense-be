@@ -28,7 +28,7 @@ def test_worker_and_cleanup_load_selected_env_before_settings(tmp_path):
         db.execute(
             text("CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)")
         )
-        db.execute(text("INSERT INTO alembic_version VALUES ('0008')"))
+        db.execute(text("INSERT INTO alembic_version VALUES ('0009')"))
     path.write_text(
         "\n".join(
             [
