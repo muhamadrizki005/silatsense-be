@@ -42,7 +42,9 @@ def single_connection(tmp_path, monkeypatch):
         poolclass=QueuePool,
         pool_size=1,
         max_overflow=0,
-        pool_timeout=0.3,
+        # Assert connection lifetime directly below. Shared CI runners need
+        # scheduling headroom for several otherwise independent GET requests.
+        pool_timeout=5,
         connect_args={"check_same_thread": False},
     )
     Base.metadata.create_all(engine)
@@ -135,6 +137,7 @@ def test_slow_playback_does_not_starve_other_requests(
         )
         try:
             assert entered.wait(5)
+            assert engine.pool.checkedout() == 0
             parallel_reads(pool, client, headers, sid)
         finally:
             release.set()
@@ -257,10 +260,13 @@ def test_inline_analysis_does_not_occupy_http_connection(
 
 
 @pytest.mark.parametrize("path", ["/api/v1/auth/session", "/api/v1/member/dashboard"])
-def test_pool_timeout_logs_safe_stack_and_request_id(single_connection, caplog, path):
+def test_pool_timeout_logs_safe_stack_and_request_id(
+    single_connection, caplog, path, monkeypatch
+):
     import json
 
     client, headers, _, engine, _ = single_connection
+    monkeypatch.setattr(engine.pool, "_timeout", 0.05)
     with engine.connect():
         response = client.get(path, headers=headers)
     assert response.status_code == 500
