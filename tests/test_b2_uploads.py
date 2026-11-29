@@ -263,7 +263,7 @@ def test_b2_readiness_checks_real_operations_with_fake_service(client, remote):
         db.execute(
             text("CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)")
         )
-        db.execute(text("INSERT INTO alembic_version VALUES ('0008')"))
+        db.execute(text("INSERT INTO alembic_version VALUES ('0009')"))
         db.commit()
     try:
         response = client.get("/health/ready")

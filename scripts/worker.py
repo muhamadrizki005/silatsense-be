@@ -15,7 +15,7 @@ def preflight():
     component = "configuration"
     try:
         from app.core.config import settings
-        from app.db.session import SessionLocal
+        from app.db.session import REQUIRED_SCHEMA_REVISION, SessionLocal
         from app.services.storage import get_storage
         from scripts.verify_coach_model import verify
 
@@ -32,7 +32,7 @@ def preflight():
                 raise ValueError("Database check failed")
             if set(
                 db.execute(text("SELECT version_num FROM alembic_version")).scalars()
-            ) != {"0008"}:
+            ) != {REQUIRED_SCHEMA_REVISION}:
                 raise ValueError("Migration required")
         component = "storage"
         get_storage().check()

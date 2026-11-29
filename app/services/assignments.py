@@ -4,7 +4,7 @@ from app.models.entities import AssignmentEvent, CoachAssignment, User, now
 from app.repositories.profiles import lock_user
 
 
-def assign_coach(db, member_id, coach_id, actor, reason):
+def assign_coach(db, member_id, coach_id, actor, reason, *, commit=True):
     actor, reason = actor.strip(), reason.strip()
     if not 1 <= len(actor) <= 120 or not 1 <= len(reason) <= 2000:
         raise DomainError(422, "validation_error", "Actor/reason wajib dan harus sesuai batas panjang.")
@@ -19,7 +19,8 @@ def assign_coach(db, member_id, coach_id, actor, reason):
         .with_for_update().execution_options(populate_existing=True))
     old = assignment.coach_id if assignment else None
     if old == coach_id:
-        db.commit()
+        if commit:
+            db.commit()
         return None  # Idempotent no-op, no fabricated change event.
     timestamp = now()
     change = AssignmentEvent(member_id=member_id, from_coach_id=old, to_coach_id=coach_id,
@@ -32,5 +33,8 @@ def assign_coach(db, member_id, coach_id, actor, reason):
         assignment.coach_id, assignment.event_id, assignment.assigned_at = coach_id, change.id, timestamp
     else:
         db.add(CoachAssignment(member_id=member_id, coach_id=coach_id, event_id=change.id, assigned_at=timestamp))
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()  # Invitation receipt and assignment must commit atomically.
     return change.id

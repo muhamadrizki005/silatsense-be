@@ -59,6 +59,11 @@ jobs:
           python -m ruff format --check app/intelligence/video_container.py
           app/intelligence/movement_video.py app/services/video_probe.py app/services/uploads.py
           tests/test_fragmented_video.py tests/test_request_pool_lifetime.py
+      - name: Format coach invitation modules
+        run: >-
+          python -m ruff format --check app/api/invitations.py app/schemas/invitations.py
+          app/services/invitations.py tests/test_invitations.py
+          alembic/versions/0009_coach_invitations.py
       - name: Fresh disposable schemas
         run: |
           python - <<'PY'
