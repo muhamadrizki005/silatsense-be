@@ -17,7 +17,7 @@ def is_domain_request(request: Request):
     path = request.url.path.rstrip("/")
     if path.startswith(("/api/v1/auth/email-link/", "/api/v1/auth/email-verification/", "/api/v1/auth/password-reset/")):
         return True
-    return path.startswith("/api/v1/member/") or path.startswith("/api/v1/coach/roster") or path.startswith(
+    return path.startswith("/api/v1/member/") or path.startswith("/api/v1/coach/invitations") or path.startswith("/api/v1/coach/roster") or path.startswith(
         "/api/v1/coach/sessions/") or path in {"/api/v1/coach/profile", "/api/v1/coach/password", "/api/v1/coach/overview"}
 
 

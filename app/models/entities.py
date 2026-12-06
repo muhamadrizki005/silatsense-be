@@ -269,6 +269,33 @@ class CoachAssignment(Base):
     assigned_at: Mapped[datetime] = mapped_column(DateTime().with_variant(DATETIME(fsp=6), "mysql"), default=now)
 
 
+class CoachInvitation(Base):
+    __tablename__ = "coach_invitations"
+    __table_args__ = (UniqueConstraint("coach_id", "key_hash", name="uq_invitation_coach_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    coach_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    nonce: Mapped[str] = mapped_column(String(32))
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    key_hash: Mapped[str] = mapped_column(String(64))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime().with_variant(DATETIME(fsp=6), "mysql"), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime().with_variant(DATETIME(fsp=6), "mysql"))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime().with_variant(DATETIME(fsp=6), "mysql"))
+
+
+class CoachInvitationAcceptance(Base):
+    __tablename__ = "coach_invitation_acceptances"
+    __table_args__ = (UniqueConstraint("member_id", "key_hash", name="uq_invitation_accept_member_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    invitation_id: Mapped[int] = mapped_column(ForeignKey("coach_invitations.id"))
+    event_id: Mapped[int] = mapped_column(ForeignKey("assignment_events.id"), unique=True)
+    key_hash: Mapped[str] = mapped_column(String(64))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    response_json: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime().with_variant(DATETIME(fsp=6), "mysql"), default=now)
+
+
 class FeedbackDraft(Base):
     __tablename__ = "feedback_drafts"
     __table_args__ = (UniqueConstraint("session_id", "assignment_event_id", name="uq_draft_session_assignment"),)

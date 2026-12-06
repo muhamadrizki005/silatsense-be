@@ -4,6 +4,8 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import QueuePool, NullPool
 from app.core.config import settings
 
+REQUIRED_SCHEMA_REVISION = "0009"
+
 
 class Base(DeclarativeBase):
     pass

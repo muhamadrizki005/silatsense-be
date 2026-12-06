@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import os
 
 import pytest
@@ -87,11 +87,51 @@ def test_migration_preserves_existing_accounts_tokens_and_history(migration_url,
     engine.dispose()
 
 
+def test_invitation_migration_preserves_existing_assignment_and_history(migration_url, monkeypatch):
+    monkeypatch.setattr(settings, "database_url", migration_url)
+    config = Config("alembic.ini")
+    command.upgrade(config, "0008")
+    engine = create_engine(migration_url)
+    metadata = MetaData()
+    metadata.reflect(engine)
+    timestamp = datetime.now(timezone.utc).replace(tzinfo=None)
+    with engine.begin() as db:
+        db.execute(metadata.tables["users"].insert(), [
+            {"id": 100, "name": "Member", "role": "MEMBER", "password_hash": "fixture", "created_at": timestamp, "auth_version": 0},
+            {"id": 101, "name": "Coach", "role": "COACH", "password_hash": "fixture", "created_at": timestamp, "auth_version": 0},
+        ])
+        db.execute(metadata.tables["assignment_events"].insert(), {"id": 50, "member_id": 100,
+            "to_coach_id": 101, "actor": "existing-admin", "reason": "Existing assignment", "created_at": timestamp})
+        db.execute(metadata.tables["coach_member_assignments"].insert(), {"member_id": 100,
+            "coach_id": 101, "event_id": 50, "assigned_at": timestamp})
+    command.upgrade(config, "head")
+    command.check(config)
+    metadata = MetaData()
+    metadata.reflect(engine)
+    with engine.begin() as db:
+        db.execute(metadata.tables["coach_invitations"].insert(), {"id": 1, "coach_id": 101, "nonce": "a" * 32,
+            "code_hash": "b" * 64, "key_hash": "c" * 64, "fingerprint": "d" * 64,
+            "created_at": timestamp, "expires_at": timestamp + timedelta(days=7)})
+        db.execute(metadata.tables["coach_invitation_acceptances"].insert(), {"member_id": 100, "invitation_id": 1,
+            "event_id": 50, "key_hash": "e" * 64, "fingerprint": "f" * 64, "response_json": {}, "created_at": timestamp})
+    command.downgrade(config, "0008")
+    with engine.connect() as db:
+        row = db.execute(select(metadata.tables["coach_member_assignments"])).mappings().one()
+        assert row["coach_id"] == 101 and row["event_id"] == 50
+        assert db.scalar(select(metadata.tables["assignment_events"].c.actor)) == "existing-admin"
+    command.upgrade(config, "head")
+    command.check(config)
+    engine.dispose()
+
+
 def test_migration_empty_database_matches_models(migration_url, monkeypatch):
     monkeypatch.setattr(settings, "database_url", migration_url)
     config = Config("alembic.ini")
     command.upgrade(config, "head")
     command.check(config)
+    from alembic.script import ScriptDirectory
+    from app.db.session import REQUIRED_SCHEMA_REVISION
+    assert REQUIRED_SCHEMA_REVISION == ScriptDirectory.from_config(config).get_current_head()
 
 
 def test_b2_migration_preserves_media_and_refuses_dummy_metadata_downgrade(migration_url, monkeypatch):
