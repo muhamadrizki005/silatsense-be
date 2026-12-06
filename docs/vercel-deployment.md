@@ -166,3 +166,25 @@ Perbaikan ini mengisolasi startup API dari dependency video. Library native teta
 harus tersedia di lingkungan yang menjalankan decoding/inference. Ini tidak
 mengklaim upload/worker/media sudah siap dipakai di Vercel; persyaratan storage,
 database online dan batas payload pada bagian sebelumnya tetap berlaku.
+# Production memakai paket privat
+
+Auto-deploy Git untuk branch `main` dinonaktifkan melalui
+`git.deploymentEnabled.main=false` di `vercel.json`. Checkout Git tidak membawa
+model privat maupun paket native untuk analisis inline, sehingga hasil auto-deploy
+tidak boleh menggantikan deployment production yang sudah diuji. Preview branch
+lain tetap mengikuti integrasi Git. Perubahan ini tidak menonaktifkan deploy CLI.
+
+Rilis production menggunakan paket privat dari commit yang sudah lulus pemeriksaan,
+checksum model/dependency yang terverifikasi, `UPLOAD_ANALYSIS_EXECUTION=inline`,
+memori 2048 MB, durasi function 300 detik, dan budget inline 240 detik. Bangun
+deployment dengan `vercel --prod --skip-domain`, lalu promote deployment tersebut
+setelah migrasi database dan smoke test diselaraskan. Pertahankan secret project;
+jangan menggantinya dengan nilai `[SENSITIVE]` dari export environment.
+
+Migrasi undangan `0009` bersifat aditif, tetapi readiness source lama membutuhkan
+`0008` dan source baru membutuhkan `0009`. Siapkan build sebelum migrasi agar
+jendela ketidakcocokan singkat. Jangan menjanjikan rilis tanpa jeda readiness.
+Rollback deployment tidak mengembalikan schema. Utamakan perbaikan pada `0009`
+dan rollback UI undangan; downgrade menghapus undangan/receipt, sedangkan restore
+backup penuh menghilangkan perubahan setelah snapshot. Keduanya memerlukan
+persetujuan khusus dan tidak dilakukan otomatis.
