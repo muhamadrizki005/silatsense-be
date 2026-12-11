@@ -212,6 +212,8 @@ def test_quota_idempotency_expiry_and_ownership(client, member, remote, monkeypa
         db.commit()
     assert finish(client, member, ticket).status_code == 410
     assert initiate(client, member).status_code == 410
+    # New keys recover capacity immediately, without a cleanup daemon.
+    assert initiate(client, member, key="second").status_code == 201
     cleanup_once(factory)
     assert initiate(client, member, key="second").status_code == 201
 

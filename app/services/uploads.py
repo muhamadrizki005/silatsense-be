@@ -150,14 +150,19 @@ def initiate_upload(db, user, request, key):
                 TrainingSession.processing_status.in_(["queued", "processing"]),
             )
         )
+        quota_time = now()
         reservations = db.scalar(
             select(func.count())
             .select_from(UploadReservation)
-            .where(UploadReservation.user_id == owner)
+            .where(
+                UploadReservation.user_id == owner,
+                UploadReservation.expires_at > quota_time,
+            )
         )
         held = db.scalar(
             select(func.coalesce(func.sum(UploadReservation.reserved_bytes), 0)).where(
-                UploadReservation.user_id == owner
+                UploadReservation.user_id == owner,
+                UploadReservation.expires_at > quota_time,
             )
         )
         used = db.scalar(
@@ -212,8 +217,8 @@ def complete_upload(db, user, upload_id):
             result = _accepted(db, row)
             db.commit()
             return result
-        reservation = db.get(UploadReservation, upload_id)
-        if not reservation or row.expires_at <= now():
+        reservation = db.get(UploadReservation, upload_id, populate_existing=True)
+        if not reservation or min(row.expires_at, reservation.expires_at) <= now():
             raise DomainError(410, "upload_expired", "Reservasi upload telah berakhir.")
         request, expiry = dict(row.request_json), row.expires_at
         final_key = reservation.storage_key
@@ -248,7 +253,8 @@ def complete_upload(db, user, upload_id):
                 result = _accepted(db, row)
                 db.commit()
                 return result
-            if not db.get(UploadReservation, upload_id) or row.expires_at <= now():
+            reservation = db.get(UploadReservation, upload_id, populate_existing=True)
+            if not reservation or min(row.expires_at, reservation.expires_at) <= now():
                 raise DomainError(
                     410, "upload_expired", "Reservasi upload telah berakhir."
                 )
@@ -266,8 +272,8 @@ def complete_upload(db, user, upload_id):
             result = _accepted(db, row)
             db.commit()
             return result
-        reservation = db.get(UploadReservation, upload_id)
-        if not reservation or now() >= row.expires_at:
+        reservation = db.get(UploadReservation, upload_id, populate_existing=True)
+        if not reservation or now() >= min(row.expires_at, reservation.expires_at):
             raise DomainError(410, "upload_expired", "Reservasi upload telah berakhir.")
         request = row.request_json
         uploaded_at = datetime.fromisoformat(source["uploadedAt"])

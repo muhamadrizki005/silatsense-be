@@ -183,6 +183,7 @@ def prepare(output, pose, pose_sha, coach, coach_sha):
     (output / ".vercelignore").write_text(".env*\n**/__pycache__/\n**/*.pyc\n")
     config = {
         "installCommand": None,
+        "crons": json.loads((ROOT / "vercel.json").read_text())["crons"],
         "functions": {"app/main.py": {"maxDuration": 300, "memory": 2048}},
         "env": {
             "UPLOAD_ANALYSIS_EXECUTION": "queued",
