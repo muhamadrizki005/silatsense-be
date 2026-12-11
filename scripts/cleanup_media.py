@@ -12,7 +12,11 @@ def main():
     )
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--env-file")
+    parser.add_argument("--reservation-id", action="append")
+    parser.add_argument("--reservations-only", action="store_true")
     args = parser.parse_args()
+    if args.reservation_id and not (args.once and args.reservations_only):
+        parser.error("--reservation-id requires --once --reservations-only")
     try:
         load_private_env(args.env_file)
     except ValueError as error:
@@ -28,7 +32,14 @@ def main():
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
     if args.once:
-        cleanup_once(SessionLocal)
+        stats = {}
+        cleanup_once(
+            SessionLocal,
+            reservation_ids=args.reservation_id,
+            reservations_only=args.reservations_only,
+            stats=stats,
+        )
+        logging.info("cleanup_batch_completed %s", stats)
         return
     while not stop.is_set():
         try:

@@ -71,6 +71,7 @@ class Settings(BaseSettings):
     worker_job_timeout_seconds: float = Field(default=120, gt=0)
     worker_max_attempts: int = Field(default=3, ge=1)
     cleanup_interval_seconds: float = Field(default=60, gt=0)
+    cron_secret: str | None = Field(default=None, repr=False)
     cleanup_batch_size: int = Field(default=100, ge=1, le=1000)
     orphan_grace_seconds: int = Field(default=3600, ge=300)
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

@@ -5,6 +5,7 @@
       "main": false
     }
   },
+  "crons": [{"path": "/internal/cleanup", "schedule": "0 20 * * *"}],
   "functions": {
     "app/main.py": {
       "maxDuration": 300,

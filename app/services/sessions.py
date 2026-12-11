@@ -179,11 +179,14 @@ def accept_upload(db, user, movement_slug, video, idempotency_key, retry_of=None
                 TrainingSession.user_id == owner_id, TrainingSession.deleted_at.is_(None),
                 TrainingSession.processing_status.in_(["queued", "processing"]),
             ))
-            reservations = db.scalar(select(func.count()).select_from(UploadReservation).where(UploadReservation.user_id == owner_id))
+            quota_time = now()
+            reservations = db.scalar(select(func.count()).select_from(UploadReservation).where(
+                UploadReservation.user_id == owner_id, UploadReservation.expires_at > quota_time))
             used = db.scalar(select(func.coalesce(func.sum(MediaAsset.byte_size), 0)).where(
                 MediaAsset.user_id == owner_id, MediaAsset.deleted_at.is_(None),
             ))
-            held = db.scalar(select(func.coalesce(func.sum(UploadReservation.reserved_bytes), 0)).where(UploadReservation.user_id == owner_id))
+            held = db.scalar(select(func.coalesce(func.sum(UploadReservation.reserved_bytes), 0)).where(
+                UploadReservation.user_id == owner_id, UploadReservation.expires_at > quota_time))
             if busy + reservations >= settings.max_pending_sessions or used + held + reserved > settings.upload_quota_mb * 1024 * 1024:
                 raise DomainError(429, "quota_exceeded", "Kuota video atau antrean latihan penuh.")
             reservation_id = uuid4().hex
